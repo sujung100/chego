@@ -27,7 +27,7 @@
     let exeChoiceDate = false;
     // let getDayCode = null;
 
-
+        //////////////////////////////////
     // 달력 생성 - 달마다 테이블 생성후 날짜값 채워넣기
     async function buildCalendar(store_id, start_date, end_date) {
 
@@ -141,11 +141,16 @@
         // });
         // //////////////////////////////////
         await resetCalPeriod(store_id);
+        restoreChoiceDayCss();
+        checkButtonState();
     }
 
 
     // 날짜 선택
     function choiceDate(newDIV, e) {
+        // 선택불가일은 무시 - 휴무, 지난날짜, 갱신구간 밖
+        if (getUnselectableReason(newDIV)) return;
+        
         exeChoiceDate = true;
 
         if (e.target === newDIV) {
@@ -505,6 +510,19 @@
         return null;
     }
 
+    // base부터 주기 반복적용해서 오늘 이후 첫 갱신일(apply)과 직전 갱신일(prev)을 구함
+    function calcPeriod(base, cycle, todayYmd) {
+        let prev = null;
+        let apply = computeApplyDate(base, cycle);
+        let i = 0;
+        while (apply && apply <= todayYmd && i < 100) {
+            prev = apply;
+            apply = computeApplyDate(apply, cycle);
+            i++;
+        }
+        return { prev, apply };
+    }
+
     // 오늘날짜 확인후, applyDate 계산/연장/갱신
     function resetCalPeriod(storeId) {
         console.log("2 리셋피리어드 실행");
@@ -531,87 +549,30 @@
             return;
         }
 
-        const entry = ensureEntry(storeId);
-        console.log("엔트리", entry);
-        if (!entry.applyDate) {
-            // 최초 : base기준
-            const initialApply = computeApplyDate(base, cycle);
-            if (!initialApply) {
-            console.warn('초기applyDate없음/수동갱신 또는 오류', storeId, base, cycle);
-            return;
-            }
-            // prevApplyDate(이전값)는 없음
-            entry.applyDate = initialApply;
-            console.log("최초기준", initialApply)
-        }
+       
+        
+        // if (iter >= maxIterations) console.warn('연장 반복 최대치 도달', storeId);
 
-        // 기준(reference)는 prevApplyDate가 있으면 prevApplyDate, 없으면 base
-        // entry.prevApplyDate가 null이 아닌 경우만
-        const referenceForCalc = entry.prevApplyDate || base;
-
-        const newComputedApply = computeApplyDate(referenceForCalc, cycle);
-        if (!newComputedApply) {
-            console.warn('computed apply 실패', storeId, referenceForCalc, cycle);
-            return;
-        }
-
-        // newComputedApply가 entry.applyDate와 다르면 갱신
-        if (newComputedApply !== entry.applyDate) {
-            // prev에 직전값(entry.applyDate) 저장 & apply값 갱신
-            setApplyDateForStore(storeId, newComputedApply);
-        }
-
-        // 연장
-        if (fixedToday >= entry.applyDate) {
-            // reference는 prevApDate, 없으면 현재 applyDate 사용
-            let reference = entry.prevApplyDate || entry.applyDate;
-
-            let newApply = computeApplyDate(reference, cycle);
-            if (!newApply) {
-            console.warn('computeApplyDate 실패', storeId, reference, cycle);
-            return;
-            }
-
-            console.log('storeId', storeId);
-            console.log('today(raw)', fixedToday);
-            console.log('entry.applyDate', entry.applyDate);
-            console.log('entry.prevApplyDate', entry.prevApplyDate);
-            console.log('reference used', reference);
-            console.log('first newApply', newApply);
-            console.log('compare (newApply <= today):', newApply <= fixedToday);
-
-            // 오늘보다 이전이거나 같으면 반복 연장해서 미래 날짜로 만듦
-            // (maxIterations: 무한루프 방지)
-            const maxIterations = 100;
-            let iter = 0;
-            while (newApply <= fixedToday && iter < maxIterations) {
-            reference = newApply;
-            newApply = computeApplyDate(reference, cycle);
-            if (!newApply) {
-                console.warn('computeApplyDate 반복 실패', storeId, reference, cycle);
-                return;
-            }
-            iter++;
-            }
-            if (iter >= maxIterations) console.warn('연장 반복 최대치 도달', storeId);
-
-            // prev, applyDate갱신
-            setApplyDateForStore(storeId, newApply);
-            console.log("반복횟수", iter);
-            console.log('applyDate가 prev 기준으로 연장됨:', storeId, '->', newApply, '(iterations:', iter, ')');
-        }
+        // prev, applyDate갱신
+        // setApplyDateForStore(storeId, newApply);
+        // console.log("반복횟수", iter);
+        // console.log('applyDate가 prev 기준으로 연장됨:', storeId, '->', newApply, '(iterations:', iter, ')');
+        // }
 
         // 화면css적용_ 추가 25.12.13
-        const start1 = base;
-        const end1 = entry.applyDate;
+        // const start1 = base;
+        // const end1 = entry.applyDate;
 
-        // 우선 prev 구간이 있으면 prev->apply를 하나의 우선 구간으로 추가
-        const ranges = [];
-        if (entry.prevApplyDate) {
-            ranges.push({ start: entry.prevApplyDate, end: entry.applyDate });
-        } else {
-            ranges.push({ start: start1, end: end1 });
-        }
+        const { prev, apply } = calcPeriod(base, store.renewal_cycle, fixedToday);
+        if (!apply) return;
+
+
+        const entry = ensureEntry(storeId);
+        console.log("엔트리", entry);
+        entry.prevApplyDate = prev;
+        entry.applyDate = apply;
+
+        const ranges = [{ start: prev || base, end: apply }];
         applyColorToDates('.Calendar td p[data-date]', ranges, fixedToday);
 
     }
@@ -990,8 +951,22 @@
         // console.log("전달값2", r_cycle);
         prev_next_button_data[storeId] = [start_date, end_date];
 
+        const saved = document.getElementById('detail_user_date').value;
+        if (saved) {
+            const [y, m] = saved.split('-').map(Number);
+            nowMonth = new Date(y, m - 1, 1);
+        }
+
         await buildCalendar(storeId, start_date, end_date);
+        checkButtonState();
         // await resetCalPeriod(storeId);
+    }
+
+
+    // 추가 - 선택 불가 사유를 돌려줌 (없으면 null)
+    function getUnselectableReason(target) {
+        return ['pastDay', 'date-default-dark', 'store-dayoff']
+            .find(cls => target.classList.contains(cls)) || null;
     }
 
 
@@ -999,14 +974,15 @@
     function restoreChoiceDayCss() {
         const savedDate = document.getElementById('detail_user_date').value;
         if (!savedDate) return;
-        const targetDiv = document.querySelector(`[data-date="${savedDate}"]`);
-        console.log("세이브데이트", savedDate);
-        console.log("타겟디브", targetDiv);
-        if (targetDiv) {
-            targetDiv.classList.add('choiceDay');
-            choiceDay = targetDiv;
-            console.log("선택날짜css복구", savedDate);
-        }
+
+        const target = document.querySelector(`.Calendar td p[data-date="${savedDate}"]`);
+        if (!target) return;
+
+        dayoffCss('.Calendar td p', today);          // 휴무일 클래스를 먼저 확정
+        if (getUnselectableReason(target)) return;   // 선택 불가면 하이라이트만 생략
+
+        target.classList.add('choiceDay');
+        choiceDay = target;
     }
 
 

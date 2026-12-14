@@ -645,6 +645,7 @@ section.md-wrapper .reservation {
 
 .rs-head .rs-point .rs-title {
   margin-left: 1rem;
+  font-weight: 500;
 }
 
 .rs-head .rec {
@@ -723,17 +724,25 @@ rs-tabs, rs-list, rs-date, rs-info
   width: 30%;
   background-color: #242424;
   border-radius: 0 0 1.5rem 0;
+  border-left: 0.25px solid #444;
 }
 
-.rs-list h1 {
+.rs-list .right-title {
   color: #fff;
   margin: 1.2rem;
   text-align: center;
+  font-size: 1.2rem;
+  font-weight: bold;
 }
 
 .rs-list #store-container.hide-style {
   display: flex;
   flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+}
+.rs-list #store-container.hide-style:last-child {
+  justify-content: left;
 }
 
 
@@ -749,6 +758,10 @@ rs-tabs, rs-list, rs-date, rs-info
 
 .rs-list #store-container .store-table.hide-style {
   width: 8rem;
+}
+
+.rs-list #store-container .store-table.hide-style:last-child {
+  justify-content: left;
 }
 
 .rs-list .store-table .st-name {
@@ -803,6 +816,13 @@ rs-tabs, rs-list, rs-date, rs-info
   background-color: #009476;
   color: #fff;
   border: 1px solid #009476;
+}
+
+/* 휴무일 커서스타일 제거 */
+.Calendar td p.store-dayoff,
+.Calendar td p.store-dayoff:hover {
+  cursor: default;
+  pointer-events: none;
 }
 
 /* 비활성 버튼 스타일 */
@@ -865,7 +885,9 @@ rs-tabs, rs-list, rs-date, rs-info
   content: '';
   position: absolute;
   /* top: 50%; */
-  right: -23px; /* 화살표 위치 조정 */
+  /* right: -23px; */
+  margin-top: 1px;
+  right: -25px;
   transform: translateY(-16%);
   border: 13px solid transparent;
   border-left-color: #C9D5D3; /* 화살표 색상 */
@@ -1214,6 +1236,7 @@ rs-tabs, rs-list, rs-date, rs-info
 
 /******************** 스크롤바 ********************/
 .scroll {
+  width: 100%;
   display: inline-block;
   height: 65vh;
   /* padding: 20px; */
